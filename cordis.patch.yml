@@ -1,0 +1,12 @@
+# dsh-opencode-usage bundle patch: inserts the dual-face plugin row into the
+# web profile roster. The node half (exports ".") runs in the host process
+# (usage fetch proxy, /api/dsh-opencode-usage routes, agent tool), and the
+# dsh.client declaration in package.json serves the browser half
+# (exports "./client") into the web GUI.
+#
+# 安装：`dsh plugin --profile web add github:vinyumao/dsh-opencode-usage#<ref>`
+# （package.json 的 dsh.bundle.patch 声明让该补丁作为 bundle 层自动进层栈，
+# 重启 dsh web 生效；详情见 README.md）。
+- insert:
+    - id: opencode-usage
+      name: '@chen-001/dsh-opencode-usage'
