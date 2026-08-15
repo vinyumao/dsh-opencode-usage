@@ -19,8 +19,9 @@ dsh plugin --profile web add github:vinyumao/dsh-opencode-usage#<ref>
 | UI 能力 | 说明 |
 | --- | --- |
 | 常驻徽章 | 输入框（composer）下方一行：`OpenCode Go：滚动用量 0% · 每周用量 0% · 每月用量 0%`，按配置间隔自动刷新 |
-| 用量卡片 | 点击徽章展开：三个窗口的进度条 + 已用百分比 + 重置倒计时（每秒走动）+ 立即刷新 |
-| 配置表单 | 卡片内直接填写 API key / Base URL / 刷新间隔，保存即生效 |
+| 用量卡片 | 点击徽章展开：三个窗口的进度条 + 已用百分比 + 重置倒计时（每秒走动）+ 立即刷新 + `opencode` 链接（新标签页打开网页端用量面板） |
+| 配置表单 | 卡片内直接填写 API key / Base URL / 刷新间隔 / 用量网页 URL，保存即生效 |
+| 双语界面 | 中文 / English——所有文案跟随全局 DSH 语言设置（设置 → 通用 → 语言），卡片底部也内置 中文 / English 切换按钮（切换整个 GUI 语言） |
 | Key 复用 | API key 默认取环境变量 `OPENCODE_GO_API_KEY`——与 DSH 的 opencode-go 模型提供商配置（`settings.yaml` 中 `apiKeyEnv`）一致，通常**零配置可用** |
 
 ## 原理
@@ -99,6 +100,34 @@ dsh plugin --profile web add github:vinyumao/dsh-opencode-usage#<ref>
 5. **冒烟**：浏览器打开 DSH Web GUI，输入框下方应出现 `OpenCode Go：…` 徽章；对话中让 Agent 执行 `opencode_go_usage` 工具应返回三个窗口用量。
 6. **告警排查**：若徽章显示「查询失败」，检查 `OPENCODE_GO_API_KEY` 环境变量是否已设置，或点击徽章在配置表单中填写 API key。
 
+## 卸载
+
+与安装同一条 `dsh plugin` 命令即可卸载：它会在 profile 目录执行 `pnpm remove`，并自动把该插件从 `dsh.profile.bundles` 层栈中移除（无需手动改 `cordis.patch.yml` 或 bundles 列表）：
+
+```sh
+dsh plugin --profile web remove @chen-001/dsh-opencode-usage
+```
+
+然后**重启 `dsh web`**：徽章消失，`/api/dsh-opencode-usage/*` 路由、`opencode_go_usage` 工具与 Agent 宣告一并卸载。
+
+### 可选清理
+
+- **配置文件**：API key 明文存于 `~/.dsh/dsh-opencode-usage.json`（权限 0600）。若不打算重装，删除之：`rm ~/.dsh/dsh-opencode-usage.json`。（key 也可能被 DSH 的 opencode-go 模型提供商经 `OPENCODE_GO_API_KEY` 环境变量引用——那是独立配置，与本插件无关。）
+- **allowBuilds 条目**：若安装时曾把 pnpm 打印的包 key 加入 profile 的 `pnpm-workspace.yaml` 的 `allowBuilds`，可一并移除。
+
+### 手动兜底
+
+若 `dsh plugin` 不可用，可在 profile 目录（`~/.dsh/profiles/web`）手动移除依赖与层条目：
+
+1. `pnpm remove @chen-001/dsh-opencode-usage`
+2. 删除 `package.json` 中 `dsh.profile.bundles` 里的 `"@chen-001/dsh-opencode-usage"` 行
+3. 重启 `dsh web`
+
+### 验证
+
+- `dsh --profile web --dump-config` 不应再列出 `# == @chen-001/dsh-opencode-usage` 层。
+- 重启后输入框下方不再出现 `OpenCode Go：…` 徽章。
+
 ## 配置
 
 API key 解析顺序：插件配置文件 → 环境变量 `OPENCODE_GO_API_KEY` → 无。
@@ -108,13 +137,14 @@ API key 解析顺序：插件配置文件 → 环境变量 `OPENCODE_GO_API_KEY`
 | `apiKey` | 环境变量 | 在用量卡片「配置」中填写后存 `~/.dsh/dsh-opencode-usage.json`（权限 0600） |
 | `baseUrl` | `https://opencode.ai/zen/go` | 上游网关地址，末尾自动拼 `/v1/usage` |
 | `refreshSeconds` | `300` | 徽章自动刷新间隔（秒，最小 10） |
+| `webUsageUrl` | *（空）* | 卡片上 `opencode` 按钮打开的网页端用量面板，如 `https://opencode.ai/workspace/<workspace-id>/go`。workspace ID 与账号绑定、因人而异——请配置自己的，不要照抄别人的；留空则隐藏按钮 |
 | `enabled` / `announceToAgent` | `true` | 总开关 / 是否向 Agent 宣告插件 |
 
 文件方式（可选）：
 
 ```json
 // ~/.dsh/dsh-opencode-usage.json
-{ "apiKey": "sk-…", "baseUrl": "https://opencode.ai/zen/go", "refreshSeconds": 300 }
+{ "apiKey": "sk-…", "baseUrl": "https://opencode.ai/zen/go", "refreshSeconds": 300, "webUsageUrl": "https://opencode.ai/workspace/<workspace-id>/go" }
 ```
 
 ## Agent 工具

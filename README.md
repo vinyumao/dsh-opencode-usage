@@ -19,8 +19,9 @@ dsh plugin --profile web add github:vinyumao/dsh-opencode-usage#<ref>
 | UI capability | Description |
 | --- | --- |
 | Persistent badge | One line under the composer input: `OpenCode Go：滚动用量 0% · 每周用量 0% · 每月用量 0%`, auto-refreshing on a configurable interval |
-| Usage card | Click the badge to expand: progress bars for the three windows + used percent + per-second reset countdown + instant refresh |
-| Config form | Fill in API key / Base URL / refresh interval right in the card; saved immediately |
+| Usage card | Click the badge to expand: progress bars for the three windows + used percent + per-second reset countdown + instant refresh + an `opencode` link that opens the web usage dashboard in a new tab |
+| Config form | Fill in API key / Base URL / refresh interval / web usage URL right in the card; saved immediately |
+| Bilingual UI | 中文 / English — every string follows the global DSH locale (Settings → General → Language), and the card footer has a built-in 中文 / English toggle that switches the whole GUI |
 | Key reuse | API key defaults to the `OPENCODE_GO_API_KEY` environment variable — the same one the DSH opencode-go model provider config uses (`apiKeyEnv` in `settings.yaml`), so it usually works with **zero configuration** |
 
 ## How it works
@@ -99,6 +100,34 @@ When an AI assistant installs this on the user's behalf, follow these steps:
 5. **Smoke test**: open the DSH web GUI — the `OpenCode Go：…` badge should appear under the composer; ask the agent to run the `opencode_go_usage` tool, which should return the three windows.
 6. **Troubleshooting**: if the badge shows "query failed", check whether `OPENCODE_GO_API_KEY` is set, or click the badge and fill in the API key in the config form.
 
+## Uninstall
+
+The same `dsh plugin` command that installed it removes it: it runs `pnpm remove` in the profile directory and automatically drops the plugin from the `dsh.profile.bundles` layer stack (so no manual `cordis.patch.yml` / bundles editing is needed):
+
+```sh
+dsh plugin --profile web remove @chen-001/dsh-opencode-usage
+```
+
+Then **restart `dsh web`** — the badge disappears, and the `/api/dsh-opencode-usage/*` routes, the `opencode_go_usage` tool, and the agent announcement are unloaded.
+
+### Optional cleanup
+
+- **Config file**: the API key is stored in plaintext at `~/.dsh/dsh-opencode-usage.json` (mode 0600). If you do not plan to reinstall, delete it: `rm ~/.dsh/dsh-opencode-usage.json`. (The key may also be referenced by the DSH opencode-go model provider through the `OPENCODE_GO_API_KEY` environment variable — that configuration is independent of this plugin.)
+- **allowBuilds entry**: if the install required adding the printed package key to the profile's `pnpm-workspace.yaml` `allowBuilds`, that entry can be removed as well.
+
+### Manual fallback
+
+If `dsh plugin` is unavailable, remove the dependency and the bundle row by hand in the profile directory (`~/.dsh/profiles/web`):
+
+1. `pnpm remove @chen-001/dsh-opencode-usage`
+2. Delete the `"@chen-001/dsh-opencode-usage"` row from `dsh.profile.bundles` in `package.json`
+3. Restart `dsh web`
+
+### Verify
+
+- `dsh --profile web --dump-config` should no longer list a `# == @chen-001/dsh-opencode-usage` layer.
+- After the restart, the `OpenCode Go：…` badge is gone.
+
 ## Configuration
 
 API key resolution order: plugin config file → `OPENCODE_GO_API_KEY` environment variable → none.
@@ -108,13 +137,14 @@ API key resolution order: plugin config file → `OPENCODE_GO_API_KEY` environme
 | `apiKey` | env var | Stored to `~/.dsh/dsh-opencode-usage.json` (mode 0600) when filled in via the card's config form |
 | `baseUrl` | `https://opencode.ai/zen/go` | Upstream gateway base; `/v1/usage` is appended automatically |
 | `refreshSeconds` | `300` | Badge auto-refresh interval (seconds, min 10) |
+| `webUsageUrl` | *(empty)* | Web usage dashboard opened by the card's `opencode` button, e.g. `https://opencode.ai/workspace/<workspace-id>/go`. Workspace IDs are account-specific — configure your own rather than copying someone else's; empty hides the button |
 | `enabled` / `announceToAgent` | `true` | Master switch / whether to announce the plugin to agents |
 
 Optional file-based config:
 
 ```json
 // ~/.dsh/dsh-opencode-usage.json
-{ "apiKey": "sk-…", "baseUrl": "https://opencode.ai/zen/go", "refreshSeconds": 300 }
+{ "apiKey": "sk-…", "baseUrl": "https://opencode.ai/zen/go", "refreshSeconds": 300, "webUsageUrl": "https://opencode.ai/workspace/<workspace-id>/go" }
 ```
 
 ## Agent tool
