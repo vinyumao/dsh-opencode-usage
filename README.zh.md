@@ -54,6 +54,8 @@ Authorization: Bearer <API_KEY>     # 即普通的 Anthropic 兼容 API Key
 
 ## 安装
 
+> **零运行时 SDK 依赖**：host 半部分**不 import 任何 `@deepseek-ai/*` 运行时包**——Agent 工具按 `ctx.tools.register` 直接接受的原始可注册形状编写（`output.schema` 为标准 JSON Schema，含 `render`/`execute`），而不是用 `@deepseek-ai/dsh-tools` 的 `defineTool` 构建。这正是 git vendoring 安装（`dsh plugin add github:...`，会 clone 到工作区 `vendor/` 目录）能开箱即用的原因：Node 永远不需要从插件自己的 `node_modules` 解析 `@deepseek-ai/*`，因为插件根本不 import 它们。（早期版本 import 了 `defineTool`；若遇到 `@deepseek-ai/dsh-tools` 的 `ERR_MODULE_NOT_FOUND`，请更新到最新 ref。）
+
 ### 方式一：`dsh plugin` 一条命令（推荐）
 
 从任意目录执行：
